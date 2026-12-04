@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Easy Pass · Make your pass</title>
+<meta name="description" content="Make your Easy Pass once. Agentic websites ask before they read it, and private notes never leave this browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --ink:#14213d; --muted:#5c6b80; --bg:#f7f4ee; --card:#fff; --line:#e6e0d4; --brand:#0e4f6e; --accent:#e8a33d; --ok:#1d7a4d; --fs:16px; }
+* { box-sizing:border-box; }
+html { font-size:var(--fs); }
+body { margin:0; font-family:Inter,system-ui,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+h1,h2 { font-family:Fraunces,Georgia,serif; letter-spacing:-.01em; margin:0; }
+.wrap { max-width:1060px; margin:0 auto; padding:0 20px; }
+.top { background:linear-gradient(135deg,#0b3c55,#0e4f6e 60%,#135f73); color:#fff; padding:28px 0 40px; }
+.top h1 { font-size:clamp(2rem,4.5vw,3rem); line-height:1.08; margin-top:.3em; }
+.top p { color:#d4e6ee; max-width:60ch; font-size:1.08rem; }
+.kicker { color:var(--accent); font-weight:700; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; margin:0; }
+.grid { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:32px; padding:32px 20px 48px; align-items:start; }
+form, .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:24px; }
+fieldset { border:0; padding:0; margin:0 0 20px; }
+legend { font-family:Fraunces,serif; font-size:1.25rem; font-weight:700; margin-bottom:.5em; }
+label.check { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--line); border-radius:12px; margin-top:8px; cursor:pointer; }
+label.check input { width:22px; height:22px; margin-top:2px; accent-color:var(--brand); flex:none; }
+label.check small { display:block; color:var(--muted); }
+.field { display:grid; gap:6px; margin-top:10px; }
+.field input, .field textarea, .field select { font:inherit; font-size:16px; padding:10px 12px; border:1px solid #c9c1b2; border-radius:10px; background:#fffdf9; }
+.private { background:#fff7ea; border:1px dashed #e0b56a; border-radius:12px; padding:14px; }
+.private p { margin:.2em 0 0; color:#7a5313; font-size:.92rem; }
+button { font:inherit; font-weight:600; border:0; border-radius:999px; padding:.85em 1.4em; cursor:pointer; background:var(--brand); color:#fff; }
+button.ghost { background:transparent; color:var(--brand); border:1px solid var(--brand); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+#saved { color:var(--ok); font-weight:600; min-height:1.5em; margin:.8em 0 0; }
+.pass { background:linear-gradient(160deg,#123f57,#0e4f6e); color:#fff; border-radius:22px; padding:22px; box-shadow:0 18px 40px rgba(11,42,58,.25); }
+.side { position:sticky; top:16px; }
+.pass .who { display:flex; gap:12px; align-items:center; padding-bottom:16px; border-bottom:2px dashed rgba(255,255,255,.3); }
+.avatar { width:52px; height:52px; border-radius:50%; background:var(--accent); color:#1d1406; display:grid; place-items:center; font:700 1.4rem Fraunces,serif; flex:none; }
+.pass ul { list-style:none; padding:0; margin:16px 0 0; display:grid; gap:8px; }
+.pass li { display:flex; justify-content:space-between; gap:10px; }
+.tag { font-size:.75rem; border-radius:999px; padding:2px 9px; background:rgba(255,255,255,.16); white-space:nowrap; }
+.tag.lock { background:rgba(0,0,0,.3); color:#ffd7a0; }
+.pass .note { color:#bcd6e2; font-size:.88rem; margin:16px 0 0; }
+.use { margin-top:16px; }
+.use a { display:block; text-align:center; background:var(--accent); color:#1d1406; font-weight:700; text-decoration:none; padding:.85em; border-radius:999px; }
+.empty-li { color:#bcd6e2; }
+html.ep-large, body.ep-large { --fs:21px; }
+body.ep-contrast { --bg:#000; --ink:#fff; --card:#000; --line:#fff; --muted:#fff; }
+body.ep-contrast .field input, body.ep-contrast .field textarea { background:#000; color:#fff; border-color:#fff; }
+body.ep-contrast .private { background:#000; border-color:#ffd400; } body.ep-contrast .private p { color:#ffd400; }
+body.ep-contrast button.ghost { color:#ffd400; border-color:#ffd400; }
+.sites { margin-top:16px; } .sites ul { list-style:none; padding:0; margin:.6em 0; display:grid; gap:8px; }
+.sites li { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+.sites li button { padding:.5em 1em; } .hint { color:var(--muted); font-size:.9rem; margin:0; }
+footer { color:var(--muted); font-size:.85rem; padding:0 20px 32px; }
+@media (max-width:780px) { .grid { grid-template-columns:minmax(0,1fr); } .side { position:static; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <p class="kicker">Easy Pass · your own helper</p>
+  <h1>Tell us once. Every website fits you.</h1>
+  <p>Choose what makes websites easier for you. Your pass stays in this browser. A website must ask you before it reads it, and your private notes are never shared.</p>
+</div></header>
+
+<main class="wrap grid">
+  <form id="maker" novalidate>
+    <fieldset>
+      <legend>About you</legend>
+      <div class="field"><label for="ep-name">Your first name</label><input id="ep-name" maxlength="40" autocomplete="given-name" placeholder="e.g. Ingrid"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Reading and seeing</legend>
+      <label class="check"><input type="checkbox" id="ep-large"><span><b>Big text</b><small>Every word is larger.</small></span></label>
+      <label class="check"><input type="checkbox" id="ep-contrast"><span><b>High contrast</b><small>Black and white, easy to see.</small></span></label>
+      <label class="check"><input type="checkbox" id="ep-simple"><span><b>Simple words</b><small>Short sentences, no hard terms.</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>Travel and money</legend>
+      <label class="check"><input type="checkbox" id="ep-stepfree"><span><b>I need step-free access</b><small>No stairs or steps to get on.</small></span></label>
+      <div class="field"><label for="ep-budget">Most I want to spend on one ticket (€, optional)</label><input id="ep-budget" type="number" inputmode="numeric" min="0" max="1000" placeholder="e.g. 50"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Language</legend>
+      <div class="field"><label for="ep-language">The assistant answers you in</label><select id="ep-language"></select></div>
+    </fieldset>
+    <fieldset class="private">
+      <legend>Private note (never shared)</legend>
+      <div class="field"><label for="ep-private">Only for you, for example a health detail</label><textarea id="ep-private" rows="2" maxlength="200" placeholder="e.g. I use a walking frame"></textarea></div>
+      <p>This note stays in this browser only. No website and no AI ever receives it.</p>
+    </fieldset>
+    <div class="actions">
+      <button type="submit">Save my Easy Pass</button>
+      <button type="button" class="ghost" id="ep-demo">Fill with demo (Ingrid)</button>
+      <button type="button" class="ghost" id="ep-delete">Delete my pass</button>
+    </div>
+    <p id="saved" role="status"></p>
+    <p id="go" class="use" hidden><a href="index.html">Use my pass on River Rail →</a></p>
+  </form>
+
+  <aside class="side">
+    <div class="pass" aria-live="polite">
+      <div class="who"><div class="avatar" id="pv-initial">?</div><div><b id="pv-name" style="font-size:1.15rem">Your Easy Pass</b><br><small style="color:#bcd6e2">Websites see only what is marked "shared".</small></div></div>
+      <ul id="pv-list"></ul>
+      <p class="note">This page changes as you choose, so you can see how websites will look for you.</p>
+    </div>
+    <div class="use"><a href="index.html">Use my pass on River Rail →</a></div>
+    <div class="use"><a href="https://lhub2856-bit.github.io/linden-pharmacy/">Use my pass on Linden Pharmacy →</a></div>
+    <section class="card sites" aria-labelledby="sites-h">
+      <h2 id="sites-h" style="font-size:1.2rem">Websites that can read your pass</h2>
+      <ul id="sites-list"></ul>
+      <p class="hint">Stop sharing here, and the website changes back at once, even in another open tab.</p>
+    </section>
+  </aside>
+</main>
+<footer class="wrap">Easy Pass is a demo for the Open Agentic Web Challenge. Your pass is saved only in this browser (local storage). Delete it any time with "Delete my pass".</footer>
+
+<script type="module">
+import { EasyPassStore, LANGUAGES } from "./easy-pass-store.js";
+
+const $ = (id) => document.getElementById(id);
+const DEMO = { name: "Ingrid", largeText: true, highContrast: true, simpleWords: true, stepFree: true, budgetEuros: 50, language: "en" };
+$("ep-language").innerHTML = Object.entries(LANGUAGES).map(([code, label]) => `<option value="${code}">${label}</option>`).join("");
+
+function readForm() {
+  const budget = $("ep-budget").value.trim();
+  return EasyPassStore.clean({
+    name: $("ep-name").value, largeText: $("ep-large").checked, highContrast: $("ep-contrast").checked,
+    simpleWords: $("ep-simple").checked, stepFree: $("ep-stepfree").checked, budgetEuros: budget === "" ? null : Number(budget), language: $("ep-language").value,
+  });
+}
+
+function fill(pass, privateNote) {
+  $("ep-name").value = pass?.name || "";
+  $("ep-large").checked = !!pass?.largeText; $("ep-contrast").checked = !!pass?.highContrast;
+  $("ep-simple").checked = !!pass?.simpleWords; $("ep-stepfree").checked = !!pass?.stepFree;
+  $("ep-budget").value = typeof pass?.budgetEuros === "number" ? pass.budgetEuros : "";
+  $("ep-language").value = pass?.language || "en";
+  $("ep-private").value = privateNote || "";
+}
+
+function preview() {
+  const pass = readForm();
+  document.body.classList.toggle("ep-large", pass.largeText);
+  document.documentElement.classList.toggle("ep-large", pass.largeText);
+  document.body.classList.toggle("ep-contrast", pass.highContrast);
+  $("pv-name").textContent = pass.name ? `${pass.name}'s Easy Pass` : "Your Easy Pass";
+  $("pv-initial").textContent = (pass.name || "?").slice(0, 1).toUpperCase();
+  const rows = EasyPassStore.describe(pass).map((text) => `<li><span></span><span class="tag">shared</span></li>`.replace("<span></span>", `<span>${text}</span>`));
+  if ($("ep-private").value.trim()) rows.push(`<li><span>Private note</span><span class="tag lock">never shared</span></li>`);
+  $("pv-list").innerHTML = rows.length ? rows.join("") : `<li class="empty-li">Nothing chosen yet.</li>`;
+}
+
+$("maker").addEventListener("input", preview);
+$("maker").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const ok = EasyPassStore.save(readForm(), $("ep-private").value);
+  $("saved").textContent = ok ? "Saved. Your Easy Pass is ready. Now open River Rail and press \"Load my Easy Pass\"." : "Could not save in this browser (private window?).";
+  $("go").hidden = !ok;
+});
+$("ep-demo").addEventListener("click", () => { fill(DEMO, ""); preview(); $("saved").textContent = "Demo filled. Press \"Save my Easy Pass\" to keep it."; });
+$("ep-delete").addEventListener("click", () => { EasyPassStore.remove(); fill(null, ""); preview(); $("saved").textContent = "Your Easy Pass is deleted from this browser."; });
+
+function renderSites() {
+  const list = Object.entries(EasyPassStore.consents());
+  $("sites-list").innerHTML = list.length
+    ? list.map(([id, r]) => `<li><span><b>${String(r.siteName).replace(/[<>&"]/g, "")}</b><br><small>Since ${new Date(r.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small></span><button type="button" class="ghost" data-stop="${id.replace(/[^a-z0-9-]/g, "")}">Stop sharing</button></li>`).join("")
+    : "<li>No website can read your pass yet.</li>";
+}
+$("sites-list").addEventListener("click", (event) => {
+  const id = event.target?.dataset?.stop;
+  if (id) { EasyPassStore.revoke(id); renderSites(); }
+});
+EasyPassStore.subscribe(() => renderSites());
+
+fill(EasyPassStore.load(), EasyPassStore.loadPrivate());
+preview();
+renderSites();
+</script>
+</body>
+</html>

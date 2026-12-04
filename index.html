@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Rail · Trains across Europe (demo)</title>
+<meta name="description" content="River Rail is a demo agentic website for the Open Agentic Web Challenge. It adapts to each traveller's Easy Pass.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="script.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <div class="brand"><span class="logo" aria-hidden="true">◐</span> River Rail</div>
+    <span class="demo-badge">Demo website · not a real company</span>
+  </div>
+  <div class="wrap hero">
+    <div>
+      <p class="eyebrow">Trains across Europe</p>
+      <h1>Calm, simple train travel for everyone.</h1>
+      <p class="lead">Find today's trains, check step-free boarding and book in a few taps, or just ask our assistant.</p>
+    </div>
+    <aside id="pass-offer" class="pass-offer">
+      <p class="pass-kicker">New · Easy Pass</p>
+      <h2>Make this website fit you</h2>
+      <p>Bring your Easy Pass and the page changes for you: bigger text, clearer colours, simple words and only the trains that suit you.</p>
+      <button id="pass-load" type="button" class="pass-btn">Load my Easy Pass</button>
+      <div id="pass-consent" class="pass-consent" role="dialog" aria-labelledby="consent-title" hidden>
+        <p id="consent-title" class="consent-title">Let River Rail read your Easy Pass?</p>
+        <p id="consent-who" class="consent-who"></p>
+        <ul id="consent-list" class="consent-list"></ul>
+        <p class="consent-private">Your private note is never shared.</p>
+        <div class="consent-btns">
+          <button id="consent-yes" type="button" class="pass-btn">Yes, share</button>
+          <button id="consent-no" type="button" class="ghost-dark">No, thanks</button>
+        </div>
+      </div>
+      <p class="tiny"><a href="my-pass.html">Make or change my Easy Pass</a></p>
+    </aside>
+  </div>
+</header>
+
+<div id="pass-banner" class="pass-banner" hidden>
+  <div class="wrap pass-row">
+    <div>
+      <p id="pass-title" class="pass-title">Easy Pass on.</p>
+      <ul id="pass-chips" class="chips"></ul>
+      <div id="pass-receipt"></div>
+    </div>
+    <button id="pass-off" type="button" class="ghost">Stop sharing</button>
+  </div>
+</div>
+
+<main class="wrap layout">
+  <section aria-labelledby="trains-heading">
+    <div class="section-head">
+      <h2 id="trains-heading">Today's trains</h2>
+      <span class="muted">5 departures</span>
+    </div>
+    <div id="trains" class="trains"></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel" aria-labelledby="basket-heading">
+      <h2 id="basket-heading">Your basket</h2>
+      <div id="basket"><p class="empty">Your basket is empty.</p></div>
+      <form id="buy-form">
+        <label for="buyer-name">Traveller name</label>
+        <input id="buyer-name" maxlength="80" autocomplete="name" placeholder="e.g. Ingrid Bauer">
+        <button type="submit">Buy tickets (demo)</button>
+        <p id="buy-error" role="alert"></p>
+      </form>
+      <p id="receipt" role="status"></p>
+    </section>
+  </aside>
+</main>
+
+<section id="assistant" class="assistant wrap" aria-labelledby="assistant-heading">
+  <div class="assistant-head">
+    <p class="eyebrow">AI assistant</p>
+    <h2 id="assistant-heading">Ask River Rail</h2>
+    <p>Ask in your own words: "Which train to Munich has no steps?" The assistant can find trains, fill your basket and buy tickets after you confirm.</p>
+    <p class="assistant-note">Your messages and this page's data go to the AI provider you choose in the settings below. You confirm any purchase before it happens.</p>
+  </div>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="voice-bar" class="voice-bar" aria-label="Voice"></div>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+
+<footer class="foot">
+  <p id="contact" class="wrap">River Rail is a demo for the Open Agentic Web Challenge. All trains and prices are made up, and nothing is charged. Help desk: help@riverrail.example</p>
+</footer>
+</body>
+</html>
