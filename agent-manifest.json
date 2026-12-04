@@ -1,11 +1,81 @@
 {
+  "brand": "Linden Pharmacy Assistant",
   "networks": [
     {
-      "name": "linden_pharmacy"
+      "name": "linden_pharmacy",
+      "front_man": "pharmacy_assistant",
+      "hocon": "./linden_pharmacy.network.json",
+      "description": "Linden Pharmacy in Berlin: everyday health products, prices and free next-morning home delivery. Other sites' assistants can ask what is available and when it arrives.",
+      "tags": [
+        "agentified-website",
+        "accessibility",
+        "easy-pass"
+      ],
+      "sample_queries": [
+        "I have dry eyes. What can you bring to my home?",
+        "Which products cost less than 20 euros?",
+        "Add the large-print pill box to my basket.",
+        "Place my order. My name is Maria Weber."
+      ]
     }
   ],
+  "llm_router": {
+    "base_url": "https://api.groq.com/openai/v1",
+    "mock": false,
+    "byok_router": "https://api.groq.com/openai/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "linden_pharmacy",
+    "front_man": "pharmacy_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1f6b4f"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "linden_pharmacy",
+        "front_man": "pharmacy_assistant",
+        "aliases": [
+          "linden_pharmacy",
+          "pharmacy_assistant"
+        ],
+        "url": "linden_pharmacy"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
   "actions": {
     "version": 1,
-    "module": "./bridge-actions.js"
+    "module": "./site-actions.js",
+    "agentTools": [
+      "get_pharmacy_state",
+      "search_products",
+      "add_to_basket",
+      "remove_from_basket",
+      "place_order"
+    ],
+    "bridge": "./bridge/action-bridge.html"
   }
 }
