@@ -46,6 +46,7 @@ export class EasyPassUI {
   static sync() {
     const { siteId, page } = EasyPassUI.site;
     const pass = EasyPassStore.passFor(siteId);
+    EasyPassStore.setCurrency(pass?.currency);
     const shown = JSON.stringify(page.easyPass || null);
     if (pass && JSON.stringify(pass) !== shown) page.setEasyPass(pass);
     if (!pass && page.easyPass) page.clearEasyPass();
@@ -160,25 +161,114 @@ export class EasyPassUI {
   static moneyWarning(totalEuros) {
     const pass = EasyPassUI.currentPass();
     if (pass && typeof pass.budgetEuros === "number" && totalEuros > pass.budgetEuros) {
-      return `Please check: this costs €${totalEuros}. That is more than your Easy Pass budget of €${pass.budgetEuros}.`;
+      return `Please check: this costs ${EasyPassStore.money(totalEuros)}. That is more than your Easy Pass budget of ${EasyPassStore.money(pass.budgetEuros)}.`;
     }
-    if (totalEuros >= 200) return `Please check: €${totalEuros} is a large amount. Take your time.`;
+    if (totalEuros >= 200) return `Please check: ${EasyPassStore.money(totalEuros)} is a large amount. Take your time.`;
     return "";
   }
 
-  // ---- Voice: read to me, speak to ask ----
+  // ---- Invoice: save as PDF, send by email or WhatsApp ----
+  // Free and private: the invoice is made in this browser. Email and WhatsApp open the
+  // visitor's own app with the text filled in, and nothing is sent until they press Send.
+
+  /**
+   * Show invoice buttons under an order receipt, or remove them.
+   *
+   * :param invoice: site, code, name, lines (list of text), total, extra (optional), or null.
+   */
+  static invoiceTools(invoice) {
+    const receipt = $("#receipt");
+    if (!receipt) return;
+    let box = $("#invoice-tools");
+    if (!invoice) { box?.remove(); return; }
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "invoice-tools";
+      box.className = "invoice-tools";
+      receipt.after(box);
+    }
+    box.innerHTML = `
+      <p class="invoice-label">Your invoice</p>
+      <button type="button" data-invoice="pdf">📄 Save as PDF</button>
+      <button type="button" data-invoice="email">✉️ Send by email</button>
+      <button type="button" data-invoice="whatsapp">💬 Send on WhatsApp</button>
+      <p class="invoice-hint">Made in your browser. Email and WhatsApp open your own app, and nothing is sent until you press Send there.</p>`;
+    box.onclick = (e) => {
+      const kind = e.target.closest("[data-invoice]")?.dataset.invoice;
+      if (kind === "pdf") EasyPassUI.printInvoice(invoice);
+      if (kind === "email") location.href = `mailto:?subject=${encodeURIComponent(`${invoice.site} invoice ${invoice.code}`)}&body=${encodeURIComponent(EasyPassUI.invoiceText(invoice))}`;
+      if (kind === "whatsapp") window.open(`https://wa.me/?text=${encodeURIComponent(EasyPassUI.invoiceText(invoice))}`, "_blank", "noopener");
+    };
+  }
+
+  static invoiceText(inv) {
+    return [`${inv.site} · Invoice ${inv.code}`, `Date: ${new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
+      `Name: ${inv.name}`, "", ...inv.lines.map((l) => `• ${l}`), "", `Total: ${inv.total}`, inv.extra || "",
+      "Demo order for the Open Agentic Web Challenge. Nothing was charged."].filter((l) => l !== null).join("\n");
+  }
+
+  /** Open the browser's print window with a clean invoice. "Save as PDF" makes the file. */
+  static printInvoice(inv) {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+    frame.title = "Invoice";
+    frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(inv.site)} invoice ${esc(inv.code)}</title>
+      <style>body{font:15px/1.5 system-ui,sans-serif;color:#14213d;margin:40px}h1{font-size:26px;margin:0}
+      .top{display:flex;justify-content:space-between;border-bottom:3px solid #14213d;padding-bottom:12px;margin-bottom:20px}
+      table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:8px 0;border-bottom:1px solid #ddd}
+      .total{font-size:20px;font-weight:700;text-align:right}.small{color:#5c6b80;font-size:12px;margin-top:30px}</style></head><body>
+      <div class="top"><div><h1>${esc(inv.site)}</h1><div>Invoice ${esc(inv.code)}</div></div>
+      <div style="text-align:right">${esc(new Date().toLocaleString([], { dateStyle: "long", timeStyle: "short" }))}<br>For: ${esc(inv.name)}</div></div>
+      <table>${inv.lines.map((l) => `<tr><td>${esc(l)}</td></tr>`).join("")}</table>
+      <p class="total">Total: ${esc(inv.total)}</p>${inv.extra ? `<p>${esc(inv.extra)}</p>` : ""}
+      <p class="small">Demo order for the Open Agentic Web Challenge. Nothing was charged. Made in your browser; no copy was sent anywhere.</p></body></html>`;
+    frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
+    document.body.append(frame);
+  }
+
+  // ---- Voice: talk mode, read to me, speak to ask ----
+  // Everything uses the browser's own Web Speech API. This site uploads no audio.
+
+  static talk = { on: false, recognition: null, misses: 0, lastAnswer: null, observer: null };
 
   static startVoice() {
     const bar = $("#voice-bar");
     if (!bar) return;
     const canSpeak = "speechSynthesis" in window;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    EasyPassUI.Recognition = Recognition;
     bar.innerHTML = `
-      <button type="button" id="voice-read" class="voice-btn" ${canSpeak ? "" : "disabled"}>🔊 Read to me</button>
-      <button type="button" id="voice-ask" class="voice-btn" ${Recognition ? "" : "disabled"}>🎤 Speak to ask</button>
-      <span id="voice-note" class="voice-note" role="status">${Recognition ? "Your voice is turned into text by your own browser." : "Voice asking does not work in this browser. Please type instead."}</span>`;
+      <div class="voice-main">
+        <button type="button" id="voice-talk" class="voice-btn voice-talk" aria-pressed="false" aria-keyshortcuts="Alt+T"
+          ${Recognition && canSpeak ? "" : "disabled"}>
+          <span class="voice-dot" aria-hidden="true"></span><span class="voice-talk-label">Start talking</span>
+        </button>
+        <div class="voice-side">
+          <button type="button" id="voice-read" class="voice-btn voice-small" ${canSpeak ? "" : "disabled"}>🔊 Read to me</button>
+          <button type="button" id="voice-ask" class="voice-btn voice-small" ${Recognition ? "" : "disabled"}>🎤 Ask once</button>
+          <label class="voice-pick-label" for="voice-pick">Voice</label>
+          <select id="voice-pick" class="voice-pick" ${canSpeak ? "" : "disabled"}></select>
+        </div>
+      </div>
+      <p id="voice-note" class="voice-note" role="status" aria-live="polite">${Recognition
+        ? "Press Start talking, or Alt + T, and talk like on a phone call. I listen, answer out loud, then listen again. Say “stop” or press Escape to finish."
+        : "Talking does not work in this browser. Please use Google Chrome or Microsoft Edge, or type instead."}</p>`;
+    $("#voice-talk")?.addEventListener("click", () => EasyPassUI.toggleTalk());
     $("#voice-read")?.addEventListener("click", () => EasyPassUI.readLastAnswer());
-    $("#voice-ask")?.addEventListener("click", () => EasyPassUI.listen(Recognition));
+    $("#voice-ask")?.addEventListener("click", () => EasyPassUI.listen());
+    $("#voice-pick")?.addEventListener("change", (e) => {
+      try { localStorage.setItem("easyPass.voice.v1", e.target.value); } catch {}
+      EasyPassUI.say("Hello. This is the voice I will use.");
+    });
+    if (canSpeak) {
+      EasyPassUI.fillVoices();
+      speechSynthesis.addEventListener?.("voiceschanged", () => EasyPassUI.fillVoices());
+    }
+    // A keyboard shortcut, so a blind visitor does not need to find the button.
+    document.addEventListener("keydown", (e) => {
+      if (e.altKey && e.code === "KeyT") { e.preventDefault(); EasyPassUI.toggleTalk(); }
+      else if (e.key === "Escape" && EasyPassUI.talk.on) EasyPassUI.stopTalk();
+    });
   }
 
   static language() {
@@ -186,43 +276,249 @@ export class EasyPassUI {
     return SPEECH_LANG[pass?.language] || SPEECH_LANG.en;
   }
 
-  /** Read the assistant's latest answer aloud with the browser's own voice. */
-  static readLastAnswer() {
-    const synth = window.speechSynthesis;
-    if (synth.speaking) {
-      synth.cancel();
-      return;
-    }
-    const chat = $('[data-ns-slot="chat"]');
-    const bubbles = chat ? [...chat.querySelectorAll(".ns-msg.bot:not(.ns-consent):not(.ns-turn-status):not(.ns-linker)")] : [];
-    let text = bubbles.length ? bubbles[bubbles.length - 1].innerText : "";
-    if (!text) text = "There is no answer to read yet. Ask the assistant a question first.";
-    const utterance = new SpeechSynthesisUtterance(text.slice(0, 1500));
-    utterance.lang = EasyPassUI.language();
-    utterance.rate = EasyPassUI.currentPass()?.simpleWords ? 0.85 : 1;
-    synth.speak(utterance);
+  // -- Choosing a voice --
+
+  static voices() {
+    const lang = EasyPassUI.language().slice(0, 2);
+    return speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith(lang));
   }
 
-  /** Listen once, put the words in the chat box and send them. */
-  static listen(Recognition) {
-    if (!Recognition) return;
+  /** Fill the voice list. A soft, natural voice is chosen first unless the visitor picked one. */
+  static fillVoices() {
+    const pick = $("#voice-pick");
+    if (!pick) return;
+    const voices = EasyPassUI.voices();
+    if (!voices.length) { pick.innerHTML = `<option value="">Browser voice</option>`; return; }
+    const soft = /female|natural|online|libby|sonia|aria|jenny|emma|ava|samantha|serena|kate|hazel|susan|zira|karen|moira|tessa|martha|google uk english female|google us english/i;
+    const rank = (v) => (/natural|online/i.test(v.name) ? 0 : 2) + (soft.test(v.name) ? 0 : 1);
+    voices.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    let saved = "";
+    try { saved = localStorage.getItem("easyPass.voice.v1") || ""; } catch {}
+    const chosen = voices.some((v) => v.name === saved) ? saved : voices[0].name;
+    pick.innerHTML = voices.map((v) => `<option value="${esc(v.name)}" ${v.name === chosen ? "selected" : ""}>${esc(v.name.replace(/^(Microsoft|Google)\s+/, "").replace(/\s*-\s*.*$/, ""))}</option>`).join("");
+  }
+
+  static chosenVoice() {
+    const name = $("#voice-pick")?.value;
+    return speechSynthesis.getVoices().find((v) => v.name === name) || null;
+  }
+
+  // -- Speaking --
+
+  /**
+   * Speak text with the chosen voice. Long text is split into sentences, because some
+   * browsers stop a single long sentence after about 15 seconds.
+   *
+   * :return: A Promise that resolves when speaking ends or is stopped.
+   */
+  static say(text) {
+    return new Promise((resolve) => {
+      const synth = window.speechSynthesis;
+      if (!synth || !text) return resolve();
+      synth.cancel();
+      const parts = String(text).replace(/\s+/g, " ").slice(0, 2500).match(/[^.!?]+[.!?]*/g) || [text];
+      const voice = EasyPassUI.chosenVoice();
+      const slow = EasyPassUI.currentPass()?.simpleWords;
+      parts.forEach((part, i) => {
+        const u = new SpeechSynthesisUtterance(part.trim());
+        u.lang = voice?.lang || EasyPassUI.language();
+        if (voice) u.voice = voice;
+        u.rate = slow ? 0.9 : 1;
+        if (i === parts.length - 1) { u.onend = () => resolve(); u.onerror = () => resolve(); }
+        synth.speak(u);
+      });
+    });
+  }
+
+  /** A short, soft tone. Rising means "I am listening", falling means "stopped". */
+  static beep(up = true) {
+    try {
+      const ctx = EasyPassUI.audio || (EasyPassUI.audio = new AudioContext());
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.setValueAtTime(up ? 520 : 660, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(up ? 760 : 420, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.26);
+    } catch {}
+  }
+
+  static lastAnswerBubble() {
+    const chat = $('[data-ns-slot="chat"]');
+    const bubbles = chat ? [...chat.querySelectorAll(".ns-msg.bot:not(.ns-consent):not(.ns-turn-status):not(.ns-linker)")] : [];
+    return bubbles[bubbles.length - 1] || null;
+  }
+
+  /** Read the assistant's latest answer aloud. Press again to stop. */
+  static readLastAnswer() {
+    if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+    const text = EasyPassUI.lastAnswerBubble()?.innerText || "There is no answer to read yet. Ask the assistant a question first.";
+    EasyPassUI.say(text);
+  }
+
+  // -- Listening --
+
+  static note(text) {
     const note = $("#voice-note");
-    const recognition = new Recognition();
-    recognition.lang = EasyPassUI.language();
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    note.textContent = "Listening… please speak now.";
-    recognition.onresult = (event) => {
-      const words = event.results?.[0]?.[0]?.transcript || "";
-      const input = $("#ns-input");
-      if (!words || !input) return;
-      input.value = words;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      note.textContent = `You said: "${words}". Sending…`;
-      $("#ns-send")?.click();
-    };
-    recognition.onerror = () => { note.textContent = "I could not hear you. Please try again, or type your question."; };
-    recognition.onend = () => { if (note.textContent.startsWith("Listening")) note.textContent = "Stopped listening."; };
-    recognition.start();
+    if (note) note.textContent = text;
+  }
+
+  static errorText(code) {
+    return {
+      "not-allowed": "Your browser blocked the microphone. Click the lock icon next to the web address, allow Microphone, then try again.",
+      "service-not-allowed": "This browser does not allow speech typing here. Please use Google Chrome or Microsoft Edge, or type your question.",
+      "no-speech": "I did not hear any words.",
+      "audio-capture": "No microphone was found. Please plug in or turn on a microphone.",
+      "network": "Your browser's speech service could not be reached. Please use Google Chrome or Microsoft Edge, or type your question.",
+    }[code] || "I could not hear you. Please try again, or type your question.";
+  }
+
+  /**
+   * Listen once.
+   *
+   * :return: A Promise with the words heard, or "" with an error code.
+   */
+  static hear() {
+    return new Promise((resolve) => {
+      const Recognition = EasyPassUI.Recognition;
+      if (!Recognition) return resolve({ words: "", error: "service-not-allowed" });
+      const recognition = new Recognition();
+      EasyPassUI.talk.recognition = recognition;
+      recognition.lang = EasyPassUI.language();
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      let words = "", error = "";
+      recognition.onresult = (event) => { words = event.results?.[0]?.[0]?.transcript || ""; };
+      recognition.onerror = (event) => { error = event.error || "unknown"; };
+      recognition.onend = () => { EasyPassUI.talk.recognition = null; resolve({ words: words.trim(), error: words ? "" : (error || "no-speech") }); };
+      try { recognition.start(); } catch { resolve({ words: "", error: "unknown" }); }
+    });
+  }
+
+  /** Put words in the chat box and send them, like pressing Send. */
+  static sendToChat(words) {
+    const input = $("#ns-input");
+    if (!input) return false;
+    input.value = words;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    $("#ns-send")?.click();
+    return true;
+  }
+
+  /** Speak to ask, one time. */
+  static async listen() {
+    if (EasyPassUI.talk.on) return;
+    EasyPassUI.note("Listening… please speak now.");
+    EasyPassUI.beep(true);
+    const { words, error } = await EasyPassUI.hear();
+    if (!words) {
+      EasyPassUI.note(error === "no-speech" ? "I did not hear any words. Press Ask once and start talking right away." : EasyPassUI.errorText(error));
+      return;
+    }
+    EasyPassUI.note(`You said: “${words}”. Sending…`);
+    EasyPassUI.sendToChat(words);
+  }
+
+  // -- Talk mode: a hands-free conversation --
+
+  static toggleTalk() {
+    EasyPassUI.talk.on ? EasyPassUI.stopTalk() : EasyPassUI.startTalk();
+  }
+
+  static setTalkButton(on) {
+    const btn = $("#voice-talk");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("on", on);
+    btn.querySelector(".voice-talk-label").textContent = on ? "Stop talking" : "Start talking";
+    document.body.classList.toggle("talking", on);
+  }
+
+  static async startTalk() {
+    if (!EasyPassUI.Recognition || EasyPassUI.talk.on) return;
+    const talk = EasyPassUI.talk;
+    talk.on = true;
+    talk.misses = 0;
+    EasyPassUI.setTalkButton(true);
+    await EasyPassUI.say("Talk mode is on. Speak after the beep. Say stop when you are done.");
+    EasyPassUI.talkLoop();
+  }
+
+  static stopTalk(message = "Talk mode is off.") {
+    const talk = EasyPassUI.talk;
+    if (!talk.on) return;
+    talk.on = false;
+    try { talk.recognition?.abort(); } catch {}
+    talk.observer?.disconnect();
+    speechSynthesis.cancel();
+    EasyPassUI.setTalkButton(false);
+    EasyPassUI.beep(false);
+    EasyPassUI.note(`${message} Press Start talking, or Alt + T, to talk again.`);
+    EasyPassUI.say(message);
+  }
+
+  /** Listen, send, wait for the answer, read it aloud, then listen again. */
+  static async talkLoop() {
+    const talk = EasyPassUI.talk;
+    while (talk.on) {
+      // Wait while a confirmation card is open: the visitor answers it first.
+      if (document.querySelector("dialog[open]")) { await new Promise((r) => setTimeout(r, 500)); continue; }
+      EasyPassUI.note("Listening… please speak now.");
+      EasyPassUI.beep(true);
+      const { words, error } = await EasyPassUI.hear();
+      if (!talk.on) return;
+      if (!words) {
+        if (error === "no-speech" || error === "aborted") {
+          talk.misses += 1;
+          if (talk.misses >= 3) { EasyPassUI.stopTalk("I did not hear anything, so I stopped listening."); return; }
+          continue;
+        }
+        EasyPassUI.stopTalk(EasyPassUI.errorText(error));
+        return;
+      }
+      talk.misses = 0;
+      if (/^(stop|stop talking|stop listening|goodbye|bye|that's all|thank you,? that's all|end)[.!]?$/i.test(words)) {
+        EasyPassUI.stopTalk("Okay. Talk mode is off.");
+        return;
+      }
+      EasyPassUI.note(`You said: “${words}”. The assistant is thinking…`);
+      const before = EasyPassUI.lastAnswerBubble();
+      if (!EasyPassUI.sendToChat(words)) { EasyPassUI.stopTalk("The assistant is not ready yet."); return; }
+      await EasyPassUI.say("One moment.");
+      const answer = await EasyPassUI.waitForAnswer(before);
+      if (!talk.on) return;
+      EasyPassUI.note("Reading the answer…");
+      await EasyPassUI.say(answer || "I have no answer to read. Please ask again.");
+    }
+  }
+
+  /**
+   * Wait until the chat turn ends, then return the newest answer text. While the
+   * assistant asks to confirm something, the card's words are read out instead.
+   */
+  static waitForAnswer(before) {
+    return new Promise((resolve) => {
+      const bar = document.querySelector(".ns-inputbar");
+      const started = Date.now();
+      let seenBusy = false, readDialog = null;
+      const timer = setInterval(() => {
+        if (!EasyPassUI.talk.on) { clearInterval(timer); return resolve(""); }
+        const busy = bar?.dataset.turnActive === "true";
+        if (busy) seenBusy = true;
+        const dialog = document.querySelector("dialog[open]");
+        if (dialog && dialog !== readDialog) {
+          readDialog = dialog;
+          const parts = [...dialog.querySelectorAll("h2, .calm-sentence, dt, dd, .calm-warning")].map((n) => n.innerText).join(". ");
+          EasyPassUI.say(`${parts}. Please press Tab to choose a button, then Enter.`);
+        }
+        const latest = EasyPassUI.lastAnswerBubble();
+        const done = (seenBusy && !busy) || (!seenBusy && Date.now() - started > 4000 && latest !== before);
+        if (done || Date.now() - started > 180000) {
+          clearInterval(timer);
+          resolve(latest && latest !== before ? latest.innerText : "");
+        }
+      }, 400);
+    });
   }
 }

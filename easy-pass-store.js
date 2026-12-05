@@ -23,6 +23,22 @@ export const LANGUAGES = {
   pl: "Polski (Polish)",
 };
 
+// Prices on River Rail and Linden Pharmacy are set in euros. A visitor can choose to
+// see them in their own currency too. These are fixed demo rates (1 euro = rate),
+// written here on purpose: the page never calls an outside rate service, so nobody
+// learns what currency a visitor chose.
+export const CURRENCIES = {
+  EUR: { label: "Euro (€)", rate: 1 },
+  USD: { label: "US dollar ($)", rate: 1.08 },
+  GBP: { label: "British pound (£)", rate: 0.85 },
+  PKR: { label: "Pakistani rupee (Rs)", rate: 300 },
+  INR: { label: "Indian rupee (₹)", rate: 90 },
+  CAD: { label: "Canadian dollar (C$)", rate: 1.47 },
+  CHF: { label: "Swiss franc (CHF)", rate: 0.95 },
+  PLN: { label: "Polish złoty (zł)", rate: 4.3 },
+};
+let displayCurrency = "EUR";
+
 function readJson(key, fallback) {
   try {
     const text = localStorage.getItem(key);
@@ -63,7 +79,30 @@ export class EasyPassStore {
       stepFree: r.stepFree === true,
       budgetEuros: r.budgetEuros !== null && r.budgetEuros !== "" && r.budgetEuros !== undefined && Number.isFinite(budget) && budget >= 0 && budget <= 1000 ? Math.round(budget) : null,
       language: Object.hasOwn(LANGUAGES, r.language) ? r.language : "en",
+      currency: Object.hasOwn(CURRENCIES, r.currency) ? r.currency : "EUR",
     };
+  }
+
+  /** Show prices in this currency from now on (the site calls this with the pass). */
+  static setCurrency(code) {
+    displayCurrency = Object.hasOwn(CURRENCIES, code) ? code : "EUR";
+  }
+
+  /**
+   * A euro amount as the visitor wants to see it, for example "about $53 (€49)".
+   * The euro price always stays visible, because that is what the site charges.
+   */
+  static money(euros, code = displayCurrency) {
+    const amount = Number(euros) || 0;
+    if (!Object.hasOwn(CURRENCIES, code) || code === "EUR") return `€${amount}`;
+    const local = Math.round(amount * CURRENCIES[code].rate);
+    let text;
+    try {
+      text = new Intl.NumberFormat("en-GB", { style: "currency", currency: code, currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }).format(local);
+    } catch {
+      text = `${code} ${local}`;
+    }
+    return `about ${text} (€${amount})`;
   }
 
   /** Plain-English list of what the pass shares. */
@@ -74,7 +113,8 @@ export class EasyPassStore {
       pass.highContrast && "High contrast",
       pass.simpleWords && "Simple words",
       pass.stepFree && "Step-free access",
-      typeof pass.budgetEuros === "number" && `Budget €${pass.budgetEuros}`,
+      typeof pass.budgetEuros === "number" && `Budget ${EasyPassStore.money(pass.budgetEuros, pass.currency)}`,
+      pass.currency && pass.currency !== "EUR" && `Currency: ${CURRENCIES[pass.currency].label}`,
       pass.language && pass.language !== "en" && `Language: ${LANGUAGES[pass.language]}`,
     ].filter(Boolean);
   }

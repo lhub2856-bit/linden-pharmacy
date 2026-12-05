@@ -3,6 +3,8 @@
 // The shop itself has two steps at the door, so a pickup-only product does not suit
 // a visitor who needs step-free access.
 
+import { EasyPassStore } from "./easy-pass-store.js";
+
 export const PRODUCTS = [
   { id: "LP01", name: "Eye drops for dry eyes", plain: "Drops that help dry, tired eyes.", detail: "Lubricating eye drops, 10 ml, preservative-free", price: 8, homeDelivery: true },
   { id: "LP02", name: "Blood pressure monitor", plain: "A small machine that checks your blood pressure at home.", detail: "Upper-arm digital monitor with large display, memory for 2 users", price: 45, homeDelivery: true },
@@ -19,5 +21,6 @@ export const MAX_ITEMS = 5;
 export const DELIVERY = "Free home delivery in Berlin. Order before 6 pm and it arrives the next morning between 6:30 and 7:30 am. Orders after 6 pm arrive the morning after.";
 
 export function euro(amount) {
-  return `€${amount}`;
+  // Shows the visitor's own currency too when their Easy Pass asks for it.
+  return EasyPassStore.money(amount);
 }

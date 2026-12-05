@@ -16,13 +16,22 @@
 <header class="top">
   <div class="wrap nav">
     <div class="brand"><span class="logo" aria-hidden="true">✚</span> Linden Pharmacy</div>
-    <span class="demo-badge">Demo website · not a real company</span>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#trains-heading">Shop</a>
+      <a href="#assistant">Ask our assistant</a>
+      <span class="demo-badge">Demo website · not a real company</span>
+    </nav>
   </div>
   <div class="wrap hero">
     <div>
       <p class="eyebrow">Your neighbourhood pharmacy · Berlin</p>
       <h1>Everyday health, brought to your door.</h1>
       <p class="lead">Eye drops, pill boxes, blood pressure monitors and more, with free home delivery in Berlin. Or just ask our assistant.</p>
+      <ul class="trust" aria-label="Why Linden Pharmacy">
+        <li><span aria-hidden="true">🚚</span> Free next-morning delivery</li>
+        <li><span aria-hidden="true">♿</span> Easy Pass ready</li>
+        <li><span aria-hidden="true">🗣️</span> Talk to our assistant</li>
+      </ul>
     </div>
     <aside id="pass-offer" class="pass-offer">
       <p class="pass-kicker">New · Easy Pass</p>
@@ -58,8 +67,11 @@
 <main class="wrap layout">
   <section aria-labelledby="trains-heading">
     <div class="section-head">
-      <h2 id="trains-heading">Our shelf</h2>
-      <span class="muted">7 products</span>
+      <div>
+        <p class="eyebrow eyebrow-dark">Shop</p>
+        <h2 id="trains-heading">Our shelf</h2>
+      </div>
+      <span class="muted">7 products · free delivery in Berlin</span>
     </div>
     <div id="trains" class="trains"></div>
   </section>

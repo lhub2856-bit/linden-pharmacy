@@ -23,6 +23,12 @@ function esc(value) {
 /**
  * The Linden Pharmacy page: shelf, basket, demo order and the visitor's Easy Pass.
  */
+// A picture for each product card. Decoration only: screen readers skip it.
+const PRODUCT_ICONS = {
+  LP01: ["👁️", "blue"], LP02: ["❤️", "rose"], LP03: ["💊", "amber"], LP04: ["☀️", "amber"],
+  LP05: ["👓", "blue"], LP06: ["🦯", "green"], LP07: ["💆", "rose"],
+};
+
 export class Pharmacy {
   constructor() {
     this.basket = new Map();
@@ -55,7 +61,7 @@ export class Pharmacy {
     const pass = this.easyPass;
     if (!pass) return { fits: true, reason: "" };
     if (pass.stepFree && !p.homeDelivery) return { fits: false, reason: "Pickup only, and the shop has steps" };
-    if (typeof pass.budgetEuros === "number" && p.price > pass.budgetEuros) return { fits: false, reason: `Costs more than your ${euro(pass.budgetEuros)} budget` };
+    if (typeof pass.budgetEuros === "number" && p.price > pass.budgetEuros) return { fits: false, reason: `Costs more than your budget of ${euro(pass.budgetEuros)}` };
     return { fits: true, reason: "" };
   }
 
@@ -164,6 +170,7 @@ export class Pharmacy {
       : `<span class="tag warn">${simple ? "You must come to the shop" : "Pickup only"}</span>`;
     return `
       <article class="train ${fit.fits ? "" : "dim"}" aria-label="${esc(p.name)}">
+        <div class="p-icon" data-tone="${PRODUCT_ICONS[p.id]?.[1] || "green"}" aria-hidden="true">${PRODUCT_ICONS[p.id]?.[0] || "✚"}</div>
         <div class="route">
           <div class="cities"><b>${esc(p.name)}</b></div>
           <p class="plain">${esc(simple ? p.plain : p.detail)}</p>
@@ -223,6 +230,8 @@ export class Pharmacy {
         ? `Ordered! Code ${this.lastOrder.code} for ${this.lastOrder.name}: ${this.lastOrder.items.join(", ")}. Total ${this.lastOrder.total}. ${this.lastOrder.delivery} (demo, nothing charged).`
         : "";
     }
+    EasyPassUI.invoiceTools(this.lastOrder && { site: "Linden Pharmacy", code: this.lastOrder.code, name: this.lastOrder.name,
+      lines: this.lastOrder.items, total: this.lastOrder.total, extra: this.lastOrder.delivery });
   }
 }
 
