@@ -190,12 +190,20 @@ export class EasyPassUI {
     box.innerHTML = `
       <p class="invoice-label">Your invoice</p>
       <button type="button" data-invoice="pdf">📄 Save as PDF</button>
-      <button type="button" data-invoice="email">✉️ Send by email</button>
+      <button type="button" data-invoice="gmail">✉️ Send with Gmail</button>
       <button type="button" data-invoice="whatsapp">💬 Send on WhatsApp</button>
-      <p class="invoice-hint">Made in your browser. Email and WhatsApp open your own app, and nothing is sent until you press Send there.</p>`;
+      <button type="button" data-invoice="email">📧 Other email app</button>
+      <button type="button" data-invoice="copy">📋 Copy invoice text</button>
+      <p class="invoice-hint" id="invoice-hint" role="status">Made in your browser. Gmail, WhatsApp and email open your own account or app, and nothing is sent until you press Send there.</p>`;
     box.onclick = (e) => {
       const kind = e.target.closest("[data-invoice]")?.dataset.invoice;
       if (kind === "pdf") EasyPassUI.printInvoice(invoice);
+      const subject = `${invoice.site} invoice ${invoice.code}`;
+      if (kind === "gmail") window.open(`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(EasyPassUI.invoiceText(invoice))}`, "_blank", "noopener");
+      if (kind === "copy") {
+        const done = () => { $("#invoice-hint").textContent = "Copied. Paste it into any email or chat."; };
+        navigator.clipboard?.writeText(EasyPassUI.invoiceText(invoice)).then(done, () => { $("#invoice-hint").textContent = "Your browser did not allow copying. Please use Save as PDF."; });
+      }
       if (kind === "email") location.href = `mailto:?subject=${encodeURIComponent(`${invoice.site} invoice ${invoice.code}`)}&body=${encodeURIComponent(EasyPassUI.invoiceText(invoice))}`;
       if (kind === "whatsapp") window.open(`https://wa.me/?text=${encodeURIComponent(EasyPassUI.invoiceText(invoice))}`, "_blank", "noopener");
     };

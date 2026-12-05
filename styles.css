@@ -328,3 +328,6 @@ body.ep-contrast .logo { background: #ffd400; color: #000; }
 .invoice-hint { margin: 0; font-size: .8rem; color: var(--muted); }
 body.ep-contrast .invoice-tools button { border-color: #000; color: #000; }
 .train .price { font-size: 1.4rem; line-height: 1.15; }
+
+/* In talk mode, only the Stop button and the voice list are needed. */
+body.talking .voice-small { display: none; }
