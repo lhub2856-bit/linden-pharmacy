@@ -13,7 +13,7 @@ export const DEMO_PASS = {
   highContrast: true,
   simpleWords: true,
   stepFree: true,
-  budgetEuros: 50,
+  budgetEuros: 40,
 };
 
 function esc(value) {
